@@ -16,11 +16,10 @@ import android.view.ViewGroup;
 import android.view.ViewParent;
 import android.widget.FrameLayout;
 
-import androidx.media3.common.MediaItem;
-import androidx.media3.common.PlaybackParameters;
 import androidx.media3.common.Player;
 
 import java.lang.ref.WeakReference;
+import java.util.Objects;
 
 /**
  * YouTube-style "hold to speed up" for Media3 players.
@@ -41,6 +40,7 @@ public final class HoldToSpeedUpController {
     private static final long LOCK_FLASH_MS = 1500;
     private static final long UNLOCK_FLASH_MS = 1200;
     private static final long BADGE_AFTER_TAP_MS = 3000;
+    private static final long LOCK_CHECK_MS = 500;
 
     public interface PlayerProvider {
         Player getPlayer();
@@ -77,6 +77,7 @@ public final class HoldToSpeedUpController {
 
     private WeakReference<Player> lockedPlayerRef = new WeakReference<>(null);
     private float speedBeforeLock = 1f;
+    private Object lockedMediaItem;
     private boolean badgePressed;
     private long flashUntil;
     private boolean flashIsUnlock;
@@ -86,23 +87,7 @@ public final class HoldToSpeedUpController {
 
     private final Runnable startBoostRunnable = this::startBoost;
     private final Runnable updateBadgeRunnable = this::updateBadge;
-
-    private final Player.Listener lockListener = new Player.Listener() {
-        @Override
-        public void onPlaybackParametersChanged(PlaybackParameters parameters) {
-            if (lockedPlayer() != null && !isBoosting() && parameters.speed != speed) {
-                endLock();
-                updateBadge();
-            }
-        }
-
-        @Override
-        public void onMediaItemTransition(MediaItem mediaItem, int reason) {
-            if (lockedPlayer() != null && !isBoosting() && reason != Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) {
-                unlock();
-            }
-        }
-    };
+    private final Runnable checkLockRunnable = this::checkLock;
 
     public HoldToSpeedUpController(PlayerProvider playerProvider, Callback callback,
                                    float speed, long holdDelayMs, boolean lockEnabled) {
@@ -312,11 +297,9 @@ public final class HoldToSpeedUpController {
         if (lockedPlayer() == null) {
             speedBeforeLock = previousSpeed;
             lockedPlayerRef = new WeakReference<>(player);
-            try {
-                player.addListener(lockListener);
-            } catch (Throwable ex) {
-                Log.w(TAG, "Failed to listen to the player", ex);
-            }
+            lockedMediaItem = currentMediaItem(player);
+            handler.removeCallbacks(checkLockRunnable);
+            handler.postDelayed(checkLockRunnable, LOCK_CHECK_MS);
         }
         flash(false, LOCK_FLASH_MS);
     }
@@ -336,14 +319,46 @@ public final class HoldToSpeedUpController {
     }
 
     private void endLock() {
-        Player player = lockedPlayer();
         lockedPlayerRef = new WeakReference<>(null);
+        lockedMediaItem = null;
         tapBadgeUntil = 0;
-        if (player == null) return;
+        handler.removeCallbacks(checkLockRunnable);
+    }
+
+    private void checkLock() {
+        Player player = lockedPlayer();
+        if (player == null) {
+            updateBadge();
+            return;
+        }
+        if (!isBoosting()) {
+            try {
+                if (player.getPlaybackState() == Player.STATE_IDLE
+                        || player.getPlaybackParameters().speed != speed) {
+                    endLock();
+                    updateBadge();
+                    return;
+                }
+                if (!Objects.equals(currentMediaItem(player), lockedMediaItem)) {
+                    unlock();
+                    return;
+                }
+            } catch (Exception ex) {
+                Log.w(TAG, "Failed to check the locked player", ex);
+                endLock();
+                updateBadge();
+                return;
+            }
+        }
+        handler.postDelayed(checkLockRunnable, LOCK_CHECK_MS);
+    }
+
+    // The app's R8 may have removed Player methods it never calls itself.
+    private static Object currentMediaItem(Player player) {
         try {
-            player.removeListener(lockListener);
+            return player.getCurrentMediaItem();
         } catch (Throwable ex) {
-            Log.w(TAG, "Failed to stop listening to the player", ex);
+            return null;
         }
     }
 
