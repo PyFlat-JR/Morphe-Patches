@@ -1,3 +1,9 @@
+## [1.3.1](https://github.com/PyFlat-JR/Morphe-Patches/compare/v1.3.0...v1.3.1) (2026-12-06)
+
+### 🐛 Bug Fixes
+
+* lock without a media3 listener to stop crashes after locking (MOP-3) ([0269066](https://github.com/PyFlat-JR/Morphe-Patches/commit/0269066daa55d663678c0234ed73eff4b0155ca2))
+
 ## [1.3.1-dev.1](https://github.com/PyFlat-JR/Morphe-Patches/compare/v1.3.0...v1.3.1-dev.1) (2026-12-06)
 
 ### 🐛 Bug Fixes
