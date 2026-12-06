@@ -1,3 +1,5 @@
+## [1.3.0-dev.2](https://github.com/PyFlat-JR/Morphe-Patches/compare/v1.3.0-dev.1...v1.3.0-dev.2) (2026-12-06)
+
 ## [1.3.0-dev.1](https://github.com/PyFlat-JR/Morphe-Patches/compare/v1.2.1...v1.3.0-dev.1) (2026-12-06)
 
 ### ✨ New Features
